@@ -236,7 +236,15 @@ class SamsungDrcClient:
 
     async def set_attr(self, attr: str, value: str) -> None:
         duid = await self.ensure_duid()
-        await self._with_retry(lambda: self._proto.set_attr(duid, attr, value))
+        try:
+            await self._with_retry(lambda: self._proto.set_attr(duid, attr, value))
+        finally:
+            # The module acknowledges a command at once but may only carry it out
+            # once the session ends: on a long-lived connection, power and
+            # temperature changes stayed pending until it closed. Close after
+            # every command; the next call reconnects.
+            async with self._lock:
+                await self._drop()
 
     async def get_token(self, power_on_timeout: float = 120) -> str:
         async with self._lock:

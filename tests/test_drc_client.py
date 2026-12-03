@@ -64,6 +64,22 @@ async def test_client_serialises_and_reconnects(mock_drc):
     await c.close()
 
 
+async def test_set_attr_closes_the_connection(mock_drc):
+    srv, host, port = mock_drc
+    srv.state = {"AC_FUN_POWER": "On"}
+    connects = []
+    async def connect():
+        connects.append(1)
+        return await asyncio.open_connection(host, port)
+    c = d.SamsungDrcClient(host, token="t", duid="AABBCCDDEEFF", _connect=connect)
+    await c.get_state()
+    await c.set_attr("AC_FUN_POWER", "Off")
+    assert c._writer is None
+    assert (await c.get_state())["AC_FUN_POWER"] == "Off"
+    assert len(connects) == 2
+    await c.close()
+
+
 async def test_discover_duid_when_module_rejects_empty_duid(mock_drc):
     """The module answers an empty-DUID DeviceState with Status="Fail", so DUID
     discovery must not rely on it volunteering its identity that way."""
